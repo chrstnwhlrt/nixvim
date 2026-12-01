@@ -10,7 +10,7 @@
         icons = {
           breadcrumb = "»";
           group = "+";
-          separator = ""; # ➜
+          separator = ""; # cod-circle_small_filled (which-key's default is ➜)
         };
         spec = [
           # Harpoon (the keys and their descriptions come from

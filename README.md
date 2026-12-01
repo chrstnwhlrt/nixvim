@@ -139,7 +139,7 @@ Closing from bufferline (`<leader>bP`, mouse clicks) goes through
 | `]d` | Normal | Next diagnostic (Neovim default, opens the diagnostic float) |
 | `<leader>cw` | Normal | Workspace symbol |
 | `<leader>cr` | Normal | Rename |
-| `<leader>ca` | Normal | Code action |
+| `<leader>ca` | Normal/Visual | Code action (in Visual mode for the selection, e.g. extract function) |
 | `<leader>cd` | Normal | Line diagnostics |
 | `<leader>cf` | Normal | Format buffer |
 | `<leader>cF` | Visual | Format selection |
@@ -233,14 +233,14 @@ to Harpoon.
 | `<C-Space>` | Normal | Start selection at the node under the cursor |
 | `<C-Space>` | Visual | Grow selection to the parent node |
 | `<BS>` | Visual | Shrink selection back to the child node |
-| `]m` | Normal | Next function start |
-| `]]` | Normal | Next class start |
-| `]M` | Normal | Next function end |
-| `][` | Normal | Next class end |
-| `[m` | Normal | Previous function start |
-| `[[` | Normal | Previous class start |
-| `[M` | Normal | Previous function end |
-| `[]` | Normal | Previous class end |
+| `]m` | Normal/Visual | Next function start |
+| `]]` | Normal/Visual | Next class start |
+| `]M` | Normal/Visual | Next function end |
+| `][` | Normal/Visual | Next class end |
+| `[m` | Normal/Visual | Previous function start |
+| `[[` | Normal/Visual | Previous class start |
+| `[M` | Normal/Visual | Previous function end |
+| `[]` | Normal/Visual | Previous class end |
 
 #### Text Objects (TreeSitter & mini.ai)
 | Key | Mode | Description |
@@ -340,14 +340,17 @@ clipboard.
 - `<C-Space>`: blink.cmp complete (Insert) vs TreeSitter selection (Normal/Visual) vs mkdnflow todo (Normal/Visual in markdown)
 - `<leader>p`: Paste over the selection (Visual) vs mkdnflow create link (Normal/Visual in markdown)
 - `]]`/`[[`: TreeSitter class navigation vs mkdnflow heading navigation (markdown)
-- `<Tab>`: Buffer navigation (Normal) vs blink.cmp / snippet expansion (Insert) vs mkdnflow list/table `<Tab>` (Insert in markdown)
+- `<Tab>`: Buffer navigation (Normal) vs blink.cmp / snippet placeholder jumps (Insert/Select) vs mkdnflow list/table `<Tab>` (Insert in markdown)
 - `yfa`: mkdnflow's file anchor link in markdown, so there Vim's `yf` cannot target an `a`
 - `gT`: type definition in buffers with an LSP client, instead of Vim's previous tab page (`gt` stays next tab page)
 
 #### TreeSitter goto-motions — language support
 `]m`/`[m`/`]M`/`[M` (function) and `]]`/`[[`/`][`/`[]` (class) use the
 `@function.outer` and `@class.outer` captures from
-`nvim-treesitter-textobjects` queries. They are mapped per buffer, only for
+`nvim-treesitter-textobjects` queries and its move module, so they take a
+count (`3]m`), add a jumplist entry (`<C-o>` returns) and extend a Visual
+selection. After an operator (`d]m`) the filetype plugin's or Vim's own
+motion applies, which stays exclusive. They are mapped per buffer, only for
 the captures the buffer's language has, and after the filetype plugin, so
 they also win over the `]]`/`]m` maps of the python, rust, go, ruby and vim
 ftplugins. Languages without the captures (e.g. lua has no classes, yaml,
@@ -377,7 +380,7 @@ json) keep Vim's built-in motions; markdown keeps mkdnflow's heading jumps.
   `diffview-plus-nvim` (tagged releases).
 
 ### Languages
-- **treesitter** - Native Neovim 0.12 treesitter: highlighting via `vim.treesitter.start`, folding via `vim.treesitter.foldexpr`. `nvim-treesitter` (main branch) only supplies the pre-built parsers (all grammars from nixpkgs), the queries and its filetype -> parser registrations (`gitconfig`, `sshconfig`, `tex`, `svg`, `typescriptreact`, ...); its `:TSInstall`/`:TSUpdate` commands are disabled, parsers come from Nix only. Incremental selection (`<C-Space>`/`<BS>`) uses Neovim's built-in node selection; goto-motions (`]m/[m/]]/[[/]M/[M/][/[]`) are custom Lua. Textobjects handled by `mini.ai` with treesitter specs.
+- **treesitter** - Native Neovim 0.12 treesitter: highlighting via `vim.treesitter.start`, folding via `vim.treesitter.foldexpr`. `nvim-treesitter` (main branch) only supplies the pre-built parsers (all grammars from nixpkgs), the queries and its filetype -> parser registrations (`gitconfig`, `sshconfig`, `tex`, `svg`, `typescriptreact`, ...); its `:TSInstall`/`:TSUpdate` commands are disabled, parsers come from Nix only. Incremental selection (`<C-Space>`/`<BS>`) uses Neovim's built-in node selection; goto-motions (`]m/[m/]]/[[/]M/[M/][/[]`) come from nvim-treesitter-textobjects' move module, mapped per buffer. Textobjects handled by `mini.ai` with treesitter specs.
 - **treesitter-context** - Sticky function/class context at top of window.
 - **nvim-ts-autotag** - Auto-close and auto-rename HTML/JSX tags.
 - **mkdnflow** - Markdown workflow (links, headings, lists, tables). Markdown buffers wrap long lines at word boundaries.
@@ -386,7 +389,7 @@ json) keep Vim's built-in motions; markdown keeps mkdnflow's heading jumps.
 ### LSP
 - **lazydev** - Teaches lua_ls the Neovim runtime and the plugins a Lua file requires (`vim.api.*` completion, signatures, type checks when editing Neovim Lua). Types come from the plain `neovim-unwrapped` runtime, since the runtime nvim uses is byte-compiled. Also a blink.cmp source for module names in `require("...")`.
 - **OpenAPI** - YAML/JSON files with a top-level `openapi:` / `swagger:` key get the filetypes `yaml.openapi` / `json.openapi`, so the **vacuum** linter attaches next to yamlls/jsonls (SchemaStore validation stays).
-- **lsp** - 24 language servers via vim.lsp.config-backed nixvim wrapper. TypeScript via **vtsls** (VSCode language service wrapper, successor to ts_ls), Python via **basedpyright** + ruff. Kotlin still uses fwcd's kotlin-language-server until JetBrains' official kotlin-lsp is packaged in nixpkgs. Inlay hints are off by default (`<leader>uh`). marksman's diagnostics are dropped (its "broken link" reports are wrong on cold start), completion/references/hover stay. rust-analyzer uses `cargo`/`rustc` and gopls uses `go` from the host or the project's devshell (no bundled toolchain that would shadow a pinned one).
+- **lsp** - 24 language servers via vim.lsp.config-backed nixvim wrapper. TypeScript via **vtsls** (VSCode language service wrapper, successor to ts_ls), Python via **basedpyright** + ruff. Kotlin still uses fwcd's kotlin-language-server until JetBrains' official kotlin-lsp is packaged in nixpkgs. Inlay hints are off by default (`<leader>uh`). Diagnostics show their message at the end of the line (virtual text), sorted by severity, with Nerd Font signs, as in the LazyVim port. marksman's diagnostics are dropped (its "broken link" reports are wrong on cold start), completion/references/hover stay. rust-analyzer uses `cargo`/`rustc` and gopls uses `go` from the host or the project's devshell (no bundled toolchain that would shadow a pinned one).
 - **conform-nvim** - Formatters: `prettierd` (JS/TS/JSON/YAML/HTML/CSS/Markdown), `nixfmt`, `rustfmt`, `ruff_format` + `ruff_organize_imports` (Python), `shfmt` (sh/bash/zsh), `taplo` (toml), `stylua` (lua). All binaries ship with the flake via `extraPackages`. Languages without a conform formatter (Go, C/C++, Java, Kotlin, Zig, XML) fall back to their LSP. Format-on-save is **off by default**; enable it per session with `:FormatToggle` / `<leader>uf` (global master switch). `:FormatToggle!` / `<leader>uF` flips the current buffer's effective state and overrides the global switch in both directions. Manual formatting stays on `<leader>cf`.
 - **trouble** - Diagnostics/quickfix panel.
 - **fidget** - LSP progress toast notifications.

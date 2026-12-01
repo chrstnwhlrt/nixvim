@@ -269,9 +269,15 @@
               action = "rename";
               desc = "Rename";
             };
+            # In Visual mode the selection is the range, which range actions
+            # such as "Extract function" need.
             "<leader>ca" = {
               action = "code_action";
               desc = "Code Action";
+              mode = [
+                "n"
+                "x"
+              ];
             };
           };
           # ]d / [d are Neovim defaults (vim.diagnostic.jump); the float
@@ -335,12 +341,36 @@
       end
     '';
 
-    # Show the diagnostic under the cursor after ]d / [d, like the old
-    # vim.diagnostic.goto_next() did (`jump.float` is deprecated).
-    diagnostic.settings.jump.on_jump.__raw = ''
-      function(_, bufnr)
-        vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false })
-      end
-    '';
+    # Diagnostics look as in the LazyVim port: the message at the end of
+    # the line (Neovim 0.11 turned virtual_text off by default, and this
+    # config had followed that silently), errors before warnings when a
+    # line has several, Nerd Font signs (fa-times_circle, fa-warning,
+    # fa-lightbulb_o, fa-info_circle; private-use glyphs, compare code
+    # points after editing them).
+    diagnostic.settings = {
+      underline = true;
+      update_in_insert = false;
+      virtual_text = {
+        spacing = 4;
+        source = "if_many";
+        prefix = "●";
+      };
+      severity_sort = true;
+      signs.text.__raw = ''
+        {
+          [vim.diagnostic.severity.ERROR] = " ",
+          [vim.diagnostic.severity.WARN] = " ",
+          [vim.diagnostic.severity.HINT] = " ",
+          [vim.diagnostic.severity.INFO] = " ",
+        }
+      '';
+      # Show the diagnostic under the cursor after ]d / [d, like the old
+      # vim.diagnostic.goto_next() did (`jump.float` is deprecated).
+      jump.on_jump.__raw = ''
+        function(_, bufnr)
+          vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false })
+        end
+      '';
+    };
   };
 }

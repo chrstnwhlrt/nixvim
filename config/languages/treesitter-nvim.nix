@@ -13,8 +13,9 @@
     #     typescriptreact -> tsx, sh -> bash, gitconfig -> git_config,
     #     tex -> latex, svg -> xml,
     #   - plugin/query_predicates.lua: the kind-eq? predicate.
-    # nvim-treesitter-textobjects only contributes textobjects.scm queries
-    # (used by mini.ai and the goto motions below); it has no plugin/ code.
+    # nvim-treesitter-textobjects contributes the textobjects.scm queries
+    # (used by mini.ai) and the move module behind the goto motions below;
+    # it has no plugin/ code.
     #
     # treesitter-context and nvim-ts-autotag are bundled here as raw
     # extraPlugins rather than via plugins.*.enable so that nixvim's
@@ -68,67 +69,30 @@
       pcall(function() require('nvim-ts-autotag').setup({}) end)
 
       -- ======================================================================
-      -- Goto motions (]m [m ]M [M ]] [[ ][ []) from the textobjects queries.
+      -- Goto motions (]m [m ]M [M ]] [[ ][ []) through nvim-treesitter-
+      -- textobjects' move module: they take a count (3]m), add a jumplist
+      -- entry like Vim's own ]] does (set_jumps) and also extend a Visual
+      -- selection. Operator-pending mode keeps the ftplugin's or Vim's own
+      -- motions: the move module makes every motion inclusive there, so
+      -- d]m would also delete the first character of the next function.
       -- Set buffer-locally and only for captures the buffer's language
-      -- actually has. They are installed via vim.schedule so they run
-      -- after the ftplugin, whose own ]] / ]m maps (python, rust, go,
-      -- ruby, vim, ...) would otherwise shadow them. Buffers without a
-      -- textobjects query keep Vim's built-in motions. Markdown is left
-      -- to mkdnflow, which maps ]] [[ ][ [] to heading navigation.
+      -- actually has, so other buffers keep Vim's built-in motions.
+      -- Installed via vim.schedule so they run after the ftplugin, whose
+      -- own ]] / ]m maps (python, rust, go, ruby, vim, ...) would otherwise
+      -- shadow them. Markdown is left to mkdnflow, which maps ]] [[ ][ []
+      -- to heading navigation.
       -- ======================================================================
       local MOTIONS = {
-        { ']m', 'function.outer', 'next', 'start', 'Next function start' },
-        { '[m', 'function.outer', 'prev', 'start', 'Prev function start' },
-        { ']M', 'function.outer', 'next', 'end',   'Next function end' },
-        { '[M', 'function.outer', 'prev', 'end',   'Prev function end' },
-        { ']]', 'class.outer',    'next', 'start', 'Next class start' },
-        { '[[', 'class.outer',    'prev', 'start', 'Prev class start' },
-        { '][', 'class.outer',    'next', 'end',   'Next class end' },
-        { '[]', 'class.outer',    'prev', 'end',   'Prev class end' },
+        { ']m', 'function.outer', 'goto_next_start',     'Next function start' },
+        { '[m', 'function.outer', 'goto_previous_start', 'Prev function start' },
+        { ']M', 'function.outer', 'goto_next_end',       'Next function end' },
+        { '[M', 'function.outer', 'goto_previous_end',   'Prev function end' },
+        { ']]', 'class.outer',    'goto_next_start',     'Next class start' },
+        { '[[', 'class.outer',    'goto_previous_start', 'Prev class start' },
+        { '][', 'class.outer',    'goto_next_end',       'Next class end' },
+        { '[]', 'class.outer',    'goto_previous_end',   'Prev class end' },
       }
       local MOTION_SKIP_FT = { markdown = true }
-
-      local function goto_capture(capture, dir, edge)
-        return function()
-          local parser = vim.treesitter.get_parser(0, nil, { error = false })
-          if not parser then return end
-          local tree = parser:parse()[1]
-          if not tree then return end
-          local ok, query = pcall(vim.treesitter.query.get, parser:lang(), 'textobjects')
-          if not ok or not query then return end
-          local cur_row, cur_col = unpack(vim.api.nvim_win_get_cursor(0))
-          cur_row = cur_row - 1
-          local matches = {}
-          for id, node in query:iter_captures(tree:root(), 0) do
-            if query.captures[id] == capture then
-              local sr, sc, er, ec = node:range()
-              local r = (edge == 'start') and sr or er
-              local c = (edge == 'start') and sc or math.max(ec - 1, 0)
-              table.insert(matches, { r = r, c = c })
-            end
-          end
-          table.sort(matches, function(a, b)
-            if a.r ~= b.r then return a.r < b.r end
-            return a.c < b.c
-          end)
-          local target
-          if dir == 'next' then
-            for _, m in ipairs(matches) do
-              if m.r > cur_row or (m.r == cur_row and m.c > cur_col) then
-                target = m; break
-              end
-            end
-          else
-            for i = #matches, 1, -1 do
-              local m = matches[i]
-              if m.r < cur_row or (m.r == cur_row and m.c < cur_col) then
-                target = m; break
-              end
-            end
-          end
-          if target then vim.api.nvim_win_set_cursor(0, { target.r + 1, target.c }) end
-        end
-      end
 
       local function attach_motions(buf)
         if not vim.api.nvim_buf_is_valid(buf) or MOTION_SKIP_FT[vim.bo[buf].filetype] then
@@ -144,7 +108,9 @@
         for _, name in ipairs(query.captures) do available[name] = true end
         for _, m in ipairs(MOTIONS) do
           if available[m[2]] then
-            vim.keymap.set('n', m[1], goto_capture(m[2], m[3], m[4]), { buffer = buf, desc = m[5] })
+            vim.keymap.set({ 'n', 'x' }, m[1], function()
+              require('nvim-treesitter-textobjects.move')[m[3]]('@' .. m[2], 'textobjects')
+            end, { buffer = buf, desc = m[4] })
           end
         end
       end
