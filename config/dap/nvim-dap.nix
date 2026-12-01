@@ -4,60 +4,86 @@
     nvim-dap.enable = lib.mkEnableOption "Enable Debug Adapter Protocol module";
   };
   config = lib.mkIf config.nvim-dap.enable {
-    plugins.dap = {
-      enable = true;
-      signs = {
-        dapBreakpoint = {
-          text = "●";
-          texthl = "DapBreakpoint";
+    plugins = {
+      dap = {
+        enable = true;
+        # nvim-dap defines no highlight groups for its signs (DapBreakpoint
+        # & co. stayed undefined, so the dots had no colour); use the
+        # diagnostic colours, which every colorscheme sets.
+        signs = {
+          dapBreakpoint = {
+            text = "●";
+            texthl = "DiagnosticError";
+          };
+          dapBreakpointCondition = {
+            text = "●";
+            texthl = "DiagnosticWarn";
+          };
+          dapLogPoint = {
+            text = "◆";
+            texthl = "DiagnosticInfo";
+          };
         };
-        dapBreakpointCondition = {
-          text = "●";
-          texthl = "DapBreakpointCondition";
-        };
-        dapLogPoint = {
-          text = "◆";
-          texthl = "DapLogPoint";
+        # Attach to a JVM started with
+        #   -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
+        # The `java` adapter is defined in extraConfigLuaPost below.
+        configurations = {
+          java = [
+            {
+              type = "java";
+              request = "attach";
+              name = "Debug (Attach) - Remote";
+              hostName = "127.0.0.1";
+              port = 5005;
+            }
+          ];
         };
       };
-      configurations = {
-        java = [
-          {
-            type = "java";
-            request = "launch";
-            name = "Debug (Attach) - Remote";
-            hostName = "127.0.0.1";
-            port = 5005;
-          }
-        ];
+
+      dap-python.enable = true;
+
+      dap-ui = {
+        enable = true;
+        settings.floating.mappings = {
+          close = [
+            "<ESC>"
+            "q"
+          ];
+        };
       };
+
+      dap-virtual-text.enable = true;
     };
 
-    plugins.dap-python = {
-      enable = true;
-    };
-
-    plugins.dap-ui = {
-      enable = true;
-      settings.floating.mappings = {
-        close = [
-          "<ESC>"
-          "q"
-        ];
-      };
-    };
-
-    plugins.dap-virtual-text = {
-      enable = true;
-    };
+    # Java debug adapter: jdtls loads the java-debug bundle (see
+    # lsp/lsp-nvim.nix) and starts a DAP server on request; nvim-dap then
+    # connects to the port it returns. Same mechanism nvim-jdtls uses.
+    extraConfigLuaPost = ''
+      require('dap').adapters.java = function(callback)
+        local client = vim.lsp.get_clients({ name = 'jdtls' })[1]
+        if not client then
+          vim.notify('Java debugging needs a running jdtls: open a .java file first',
+            vim.log.levels.ERROR)
+          return
+        end
+        client:request('workspace/executeCommand',
+          { command = 'vscode.java.startDebugSession' },
+          function(err, port)
+            if err or not port then
+              vim.notify('java-debug: ' .. (err and err.message or 'no port returned'),
+                vim.log.levels.ERROR)
+              return
+            end
+            callback({ type = 'server', host = '127.0.0.1', port = port })
+          end)
+      end
+    '';
 
     keymaps = [
       {
         mode = "n";
         key = "<leader>dB";
-        action = "
-        <cmd>lua require('dap').set_breakpoint(vim.fn.input('Breakpoint condition: '))<cr>
-      ";
+        action = "<cmd>lua require('dap').set_breakpoint(vim.fn.input('Breakpoint condition: '))<cr>";
         options = {
           silent = true;
           desc = "Breakpoint Condition";
@@ -132,12 +158,10 @@
       {
         mode = "n";
         key = "<leader>dj";
-        action = "
-        <cmd>lua require('dap').down()<cr>
-      ";
+        action = "<cmd>lua require('dap').down()<cr>";
         options = {
           silent = true;
-          desc = "Down";
+          desc = "Down in stack";
         };
       }
       {
@@ -146,7 +170,7 @@
         action = "<cmd>lua require('dap').up()<cr>";
         options = {
           silent = true;
-          desc = "Up";
+          desc = "Up in stack";
         };
       }
       {
@@ -233,7 +257,7 @@
       {
         mode = [
           "n"
-          "v"
+          "x"
         ];
         key = "<leader>de";
         action = "<cmd>lua require('dapui').eval()<cr>";

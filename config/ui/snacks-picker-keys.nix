@@ -20,8 +20,8 @@ in
       (mk "<leader>ff" "Snacks.picker.files()"               "Find files")
       (mk "<leader>fr" "Snacks.picker.recent()"              "Recent files")
       (mk "<leader>fb" "Snacks.picker.buffers()"             "Buffers")
-      (mk "<leader>ft" "Snacks.picker.grep()"                "Grep (root)")
-      (mk "<leader>fa" "Snacks.picker.grep()"                "Grep (with args)")
+      (mk "<leader>ft" "Snacks.picker.grep()"                "Grep")
+      (mk "<leader>fa" "Snacks.picker.grep()"                "Grep (alias of <leader>ft)")
       (mk "<C-p>"      "Snacks.picker.git_files()"           "Git files")
       (mk "<leader>:"  "Snacks.picker.command_history()"     "Command history")
 
@@ -42,9 +42,9 @@ in
       (mk "<leader>sM" "Snacks.picker.man()"                 "Man pages")
       (mk "<leader>sm" "Snacks.picker.marks()"               "Marks")
       (mk "<leader>sR" "Snacks.picker.resume()"              "Resume picker")
-      (mk "<leader>st"
-          "Snacks.picker.grep({ search = [[\\b(TODO|FIXME|HACK|NOTE|WARNING|PERF|TEST|XXX)\\b]], regex = true })"
-          "Todos")
+      # todo-comments' own keywords and patterns, like its highlighting
+      # and <leader>xt (Trouble)
+      (mk "<leader>st" "Snacks.picker.todo_comments()"       "Todos")
 
       # UI
       (mk "<leader>uC" "Snacks.picker.colorschemes()"        "Colorscheme preview")

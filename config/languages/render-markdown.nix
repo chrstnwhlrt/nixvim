@@ -6,14 +6,26 @@
   config = lib.mkIf config.render-markdown.enable {
     plugins.render-markdown = {
       enable = true;
+      # Loaded with the first markdown buffer (~7 ms less at startup), or
+      # by :RenderMarkdown itself (<leader>cp before any markdown file).
+      lazyLoad.settings = {
+        ft = "markdown";
+        cmd = "RenderMarkdown";
+      };
+      # Code-block filetype icons come from mini.icons (nixvim's
+      # mockDevIcons). No completions source: completion is disabled in
+      # markdown buffers (see completion/blink-cmp.nix).
       settings = {
         # Render only in normal mode so you can still edit raw markdown
         # without symbols getting in the way.
         render_modes = [ "n" ];
-        # Uses web-devicons (already enabled) for filetype icons in code
-        # blocks; no extra dep.
-        completions.lsp.enabled = true;
+        # The line under the cursor shows its raw markdown.
         anti_conceal.enabled = true;
+        # LaTeX math stays as written: rendering it needs utftex or
+        # latex2text (pylatexenc), and neither is installed. Without them
+        # render-markdown only searched for them on every render and
+        # flagged it in :checkhealth.
+        latex.enabled = false;
         heading = {
           sign = false;
           width = "block";

@@ -1,4 +1,4 @@
-{ lib, config, ... }:
+{ lib, ... }:
 {
   # Import all your configuration modules here
   imports = [
@@ -30,4 +30,11 @@
   statusline.enable = lib.mkDefault true;
   ui.enable = lib.mkDefault true;
   utils.enable = lib.mkDefault true;
+
+  # nixvim's main branch tracks nixos-unstable, but keeps reporting the
+  # previous release number for a while after a NixOS release branches
+  # off (nixvim main "26.11" vs. nixos-unstable "27.05" in Dec 2026).
+  # The check would warn on every build although both are the matching
+  # unstable heads.
+  version.enableNixpkgsReleaseCheck = false;
 }

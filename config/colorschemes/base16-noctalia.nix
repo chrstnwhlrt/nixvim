@@ -6,6 +6,17 @@
   config = lib.mkIf config.base16-noctalia.enable {
     extraPlugins = [ pkgs.vimPlugins.base16-nvim ];
 
+    # A real colorscheme file, so `:colorscheme base16-noctalia` works.
+    # Snacks' colorscheme picker (<leader>uC) runs exactly that to restore
+    # the original scheme when the preview is cancelled; without this
+    # file it failed with E185 and left the previewed scheme active.
+    # apply() itself starts with `hi clear`, like every colorscheme.
+    extraFiles."colors/base16-noctalia.lua".text = ''
+      if _G.__noctalia_apply then
+        _G.__noctalia_apply()
+      end
+    '';
+
     # Dynamic theming bridge for noctalia's matugen-generated palette.
     #
     # Data flow:
@@ -235,6 +246,12 @@
       -- if matugen is missing OR its setup fails (e.g. corrupt template).
       local function apply()
         local matugen = load_matugen()
+        -- Start from a clean slate like any colorscheme. Plugins define
+        -- their groups with `default = true`, so without this they would
+        -- keep colors derived from whatever was active before (Neovim's
+        -- default scheme at startup, the previous palette after SIGUSR1);
+        -- the ColorScheme event below lets them re-create the groups.
+        vim.cmd('highlight clear')
         local setup_ok = matugen ~= nil and pcall(matugen.setup)
         if not setup_ok then
           setup_ok = apply_fallback()
@@ -242,6 +259,13 @@
         if not setup_ok then return false end
 
         vim.g.colors_name = 'base16-noctalia'
+
+        -- Let every plugin re-create its highlight groups from the new
+        -- palette (bufferline, dropbar, gitsigns, render-markdown,
+        -- todo-comments, which-key, snacks, ...). base16's setup() does
+        -- not fire ColorScheme itself. The overrides below run afterwards
+        -- and therefore still win.
+        pcall(vim.api.nvim_exec_autocmds, 'ColorScheme', { pattern = 'base16-noctalia', modeline = false })
 
         clear_bg_keep_fg(transparent_groups)
         for name, target in pairs(plugin_links) do
@@ -253,12 +277,12 @@
         -- Snacks (picker in particular) regenerates some of its
         -- highlight groups lazily — on first picker open, not at
         -- startup. Re-apply float-group transparency whenever snacks
-        -- spawns one of its filetypes or fires its custom User events.
+        -- opens a window: every snacks window gets a snacks_* filetype.
         -- The augroup is cleared on re-entry so we don't stack
         -- callbacks across repeated apply() invocations (SIGUSR1).
-        vim.api.nvim_create_autocmd({ 'FileType', 'User' }, {
+        vim.api.nvim_create_autocmd('FileType', {
           group = vim.api.nvim_create_augroup('NoctaliaSnacksTransparent', { clear = true }),
-          pattern = { 'snacks_*', 'SnacksWinOpen', 'SnacksPickerOpen' },
+          pattern = 'snacks_*',
           callback = function()
             clear_bg_keep_fg(float_transparent_groups)
           end,
@@ -283,6 +307,9 @@
       local sig = vim.uv.new_signal()
       sig:start('sigusr1', vim.schedule_wrap(apply))
       _G.__noctalia_sigusr1 = sig
+
+      -- Entry point for colors/base16-noctalia.lua (:colorscheme).
+      _G.__noctalia_apply = apply
 
       apply()
     '';

@@ -50,7 +50,7 @@
           desc = "Split window right";
         };
       }
-      
+
       {
         mode = "n";
         key = "<C-h>";
@@ -101,7 +101,7 @@
         };
       }
 
-      # Quit/Session
+      # Quit
       {
         mode = "n";
         key = "<leader>qq";
@@ -128,23 +128,27 @@
         };
       }
 
+      # Visual-mode maps use "x", not "v": "v" also covers Select mode,
+      # where vim.snippet puts the placeholders, and typing < > or
+      # <Space>y there must replace the placeholder instead of running
+      # a mapping.
       {
-        mode = "v";
+        mode = "x";
         key = "<";
         action = "<gv";
         options = {
           silent = true;
-          desc = "Indent while remaining in visual mode.";
+          desc = "Unindent and stay in Visual mode";
         };
       }
 
       {
-        mode = "v";
+        mode = "x";
         key = ">";
         action = ">gv";
         options = {
           silent = true;
-          desc = "Indent while remaining in visual mode.";
+          desc = "Indent and stay in Visual mode";
         };
       }
 
@@ -154,7 +158,7 @@
         action = "<C-d>zz";
         options = {
           silent = true;
-          desc = "Allow <C-d> and <C-u> to keep the cursor in the middle";
+          desc = "Half page down (centered)";
         };
       }
 
@@ -164,26 +168,32 @@
         action = "<C-u>zz";
         options = {
           silent = true;
-          desc = "Allow <C-d> and <C-u> to keep the cursor in the middle";
+          desc = "Half page up (centered)";
         };
       }
 
 
-      # Paste stuff without saving the deleted word into the buffer
+      # Paste over the selection without yanking the replaced text. Vim's
+      # own Visual-mode P does exactly that; the old "_dP pasted one
+      # character too early at the end of a line and above the wrong
+      # line when the selection was the last line.
       {
         mode = "x";
         key = "<leader>p";
-        action = "\"_dP";
+        action = "P";
         options = {
-          desc = "Deletes to void register and paste over";
+          desc = "Paste over selection, keep the register";
         };
       }
 
-      # Copy stuff to system clipboard with <leader> + y or just y to have it just in vim
+      # clipboard=unnamedplus (sets/set.nix) sends every yank to the system
+      # clipboard already; <leader>y stays as an explicit spelling of it.
+      # <leader>Y yanks the whole line (Vim's own Y, the mapping is noremap),
+      # plain Y yanks to the end of the line (Neovim's default Y = y$).
       {
         mode = [
           "n"
-          "v"
+          "x"
         ];
         key = "<leader>y";
         action = "\"+y";
@@ -195,20 +205,21 @@
       {
         mode = [
           "n"
-          "v"
+          "x"
         ];
         key = "<leader>Y";
         action = "\"+Y";
         options = {
-          desc = "Copy to system clipboard";
+          desc = "Copy line to system clipboard";
         };
       }
 
-      # Delete to void register
+      # Delete to the void register: d and x would otherwise overwrite the
+      # system clipboard too (unnamedplus).
       {
         mode = [
           "n"
-          "v"
+          "x"
         ];
         key = "<leader>D";
         action = "\"_d";
@@ -223,6 +234,7 @@
         mode = "n";
         key = "<Esc>";
         action = "<cmd>nohlsearch<CR>";
+        options.desc = "Clear search highlight";
       }
 
       {

@@ -35,7 +35,7 @@
       {
         mode = "n";
         key = "<leader>xt";
-        action = "<cmd>Trouble todo<cr>";
+        action = "<cmd>Trouble todo toggle<cr>";
         options = {
           silent = true;
           desc = "Todo (Trouble)";

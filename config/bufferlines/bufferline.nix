@@ -9,15 +9,20 @@
         enable = true;
         settings = {
           options = {
-            separatorStyle = "thin"; # “slant”, “padded_slant”, “slope”, “padded_slope”, “thick”, “thin“
+            separator_style = "thin"; # "slant", "padded_slant", "slope", "padded_slope", "thick", "thin"
             diagnostics = "nvim_lsp";
+            # bufferline closes with `bdelete!` by default, which silently
+            # dropped unsaved changes (mouse clicks, close commands). Snacks
+            # asks first and keeps the window layout.
+            close_command.__raw = "function(n) Snacks.bufdelete(n) end";
+            right_mouse_command.__raw = "function(n) Snacks.bufdelete(n) end";
             custom_filter = ''
               function(buf_number, buf_numbers)
-                 -- Exclude quickfix buffers
-                 if vim.bo[buf_number].filetype ~= "qf" then
-                   return true
-                 end
-               end
+                -- Exclude quickfix buffers
+                if vim.bo[buf_number].filetype ~= "qf" then
+                  return true
+                end
+              end
             '';
           };
           # Transparent tab bar: bufferline generates highlights from
@@ -88,7 +93,9 @@
       {
         mode = "n";
         key = "<leader>bd";
-        action = "<cmd>bdelete<cr>";
+        # Keeps the window (and the explorer sidebar next to it) open;
+        # :bdelete closed the window, leaving the explorer full-screen.
+        action.__raw = "function() Snacks.bufdelete() end";
         options = {
           desc = "Delete buffer";
         };
@@ -106,7 +113,7 @@
       {
         mode = "n";
         key = "<leader>bo";
-        action = "<cmd>BufferLineCloseOthers<cr>";
+        action.__raw = "function() Snacks.bufdelete.other() end";
         options = {
           desc = "Delete other buffers";
         };
@@ -124,7 +131,15 @@
       {
         mode = "n";
         key = "<leader>bP";
-        action = "<Cmd>BufferLineGroupClose ungrouped<CR>";
+        # :BufferLineGroupClose deletes with force = true (unsaved changes
+        # were gone without a prompt); same group, but through Snacks.
+        action.__raw = ''
+          function()
+            require('bufferline.groups').action('ungrouped', function(buf)
+              Snacks.bufdelete(buf.id)
+            end)
+          end
+        '';
         options = {
           desc = "Delete non-pinned buffers";
         };

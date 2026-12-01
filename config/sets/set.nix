@@ -18,13 +18,14 @@
     };
 
     # Markdown: enable line wrap so long prose lines don't require
-    # horizontal scrolling. Spell stays globally disabled (see
+    # horizontal scrolling, broken at word boundaries (linebreak) rather
+    # than in the middle of a word. Spell stays globally disabled (see
     # `opts.spell = false` below) — nothing flips it on per filetype.
     autoCmd = [
       {
         event = "FileType";
         pattern = "markdown";
-        command = "setlocal wrap";
+        command = "setlocal wrap linebreak";
       }
     ];
 
@@ -32,32 +33,35 @@
       # Enable relative line numbers
       number = true;
       relativenumber = true;
+
+      # Yanks and deletes use the system clipboard
       clipboard = "unnamedplus";
 
+      # Indent with 4 spaces; smartindent indents new lines after { and
+      # the like.
       tabstop = 4;
       softtabstop = 4;
+      shiftwidth = 4;
+      expandtab = true;
+      smartindent = true;
 
       # 1 = only show the tabline with ≥2 tab pages; bufferline raises
       # this to 2 (always) itself during setup.
       showtabline = 1;
       hidden = true;
 
-      expandtab = true;
-
-      # Enable auto indenting and set it to spaces
-      smartindent = true;
-      shiftwidth = 4;
-
-      # Enable smart indenting (see https://stackoverflow.com/questions/1204149/smart-wrap-in-vim)
+      # Wrapped lines keep their indentation (only where wrap is on, i.e.
+      # markdown; see https://stackoverflow.com/questions/1204149/smart-wrap-in-vim)
       breakindent = true;
 
-      # Enable incremental searching
+      # Highlight all matches, also while the pattern is being typed
       hlsearch = true;
       incsearch = true;
 
+      # Keep the working directory instead of following the current file
       autochdir = false;
 
-      # Enable text wrap
+      # No line wrap (markdown turns it on, see autoCmd above)
       wrap = false;
 
       # Better splitting
@@ -75,8 +79,8 @@
 
       spell = false;
 
-      # Decrease updatetime
-      updatetime = 100; # faster completion (4000ms default)
+      # CursorHold after 100 ms instead of 4 s
+      updatetime = 100;
 
       # Set completeopt for built-in ins-completion (<C-x> family);
       # blink.cmp manages its own menu behaviour independently of this.
@@ -86,7 +90,7 @@
         "noinsert"
       ];
 
-      # Enable persistent undo history
+      # No swap or backup files; undo history persists across sessions
       swapfile = false;
       backup = false;
       writebackup = false;
@@ -101,9 +105,7 @@
       # Enable cursor line highlight
       cursorline = true; # Highlight the line where the cursor is located
 
-      # Set fold settings
-      # These options were reccommended by nvim-ufo
-      # See: https://github.com/kevinhwang91/nvim-ufo#minimal-configuration
+      # Treesitter-based folding, all folds open by default.
       foldcolumn = "0";
       foldlevel = 99;
       foldlevelstart = 99;
@@ -117,23 +119,16 @@
       showcmd = false;
       ruler = false;
 
-      # Reduce which-key timeout 
+      # Wait 200 ms for the rest of a mapped key sequence (gr, ...)
       timeoutlen = 200;
+
+      # File name in the terminal title
       title = true;
 
-      # Set encoding type
-      encoding = "utf-8";
-      fileencoding = "utf-8";
-
-      # Change cursor options
-      # guicursor = [
-      #   "n-v-c:block" # Normal, visual, command-line: block cursor
-      #   "i-ci-ve:block" # Insert, command-line insert, visual-exclude: vertical bar cursor with block cursor, use "ver25" for 25% width
-      #   "r-cr:hor20" # Replace, command-line replace: horizontal bar cursor with 20% height
-      #   "o:hor50" # Operator-pending: horizontal bar cursor with 50% height
-      #   "a:blinkwait700-blinkoff400-blinkon250-Cursor/lCursor" # All modes: blinking settings
-      #   "sm:block-blinkwait175-blinkoff150-blinkon175" # Showmatch: block cursor with specific blinking settings
-      # ];
+      # No 'encoding'/'fileencoding' here: Neovim is always UTF-8 and new
+      # files are written as UTF-8 anyway. Setting the buffer-local
+      # 'fileencoding' at startup fails with E21 under `nvim -M` and
+      # aborted the rest of the init.
 
       # 0 = hide the cmdline by default; it only appears while a `:`,
       # `/` or `?` is being typed. Frees one screen row.
@@ -144,7 +139,8 @@
       # Maximum number of items to show in the popup menu (0 means "use available screen space")
       pumheight = 10;
 
-      # Use conform-nvim for gq formatting. ('formatexpr' is set to vim.lsp.formatexpr(), so you can format lines via gq if the language server supports it)
+      # gq formats through conform (its LSP fallback included); gw keeps
+      # Vim's own text wrapping, it ignores 'formatexpr'.
       formatexpr = "v:lua.require'conform'.formatexpr()";
 
       laststatus = 3; # (https://neovim.io/doc/user/options.html#'laststatus')

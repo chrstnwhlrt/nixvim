@@ -5,9 +5,9 @@
   };
   config = lib.mkIf config.schemastore.enable {
     plugins.schemastore = {
-        enable = true;
-        yaml.enable = true;
-        json.enable = true;
+      enable = true;
+      yaml.enable = true;
+      json.enable = true;
     };
   };
 }

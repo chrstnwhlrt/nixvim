@@ -1,9 +1,4 @@
-{
-  lib,
-  config,
-  pkgs,
-  ...
-}:
+{ lib, config, ... }:
 {
   options = {
     nvim-surround.enable = lib.mkEnableOption "Enable nvim-surround module";

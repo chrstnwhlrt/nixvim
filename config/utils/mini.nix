@@ -15,10 +15,12 @@
       # does not let us pass __raw Lua into custom_textobjects, so we
       # configure mini.ai ourselves via extraConfigLuaPost below. Only
       # declarative-friendly modules live in this table.
+      # No mini.comment: Neovim has `gc`/`gcc` and the `gc` textobject
+      # built in since 0.10.
       modules = {
-        comment = { };
         # Auto-pairs for (), [], {}, "", '', ``. Replaces nvim-autopairs
-        # with a lighter, TS-aware impl that's already bundled in mini.
+        # with a lighter implementation (it decides from the neighbouring
+        # characters, without treesitter) that is already bundled in mini.
         pairs = { };
         # Unified icon provider (files, filetypes, LSP kinds, directories).
         # Supersedes nvim-web-devicons with caching and ASCII fallback.
@@ -26,21 +28,28 @@
       };
     };
 
-    # mini.ai setup with treesitter-based textobjects (replaces
-    # nvim-treesitter-textobjects). Mirrors the original keymap surface:
-    # af/if, ac/ic, aa/ia, ai/ii, al/il, at.
+    # mini.ai with treesitter textobjects from nvim-treesitter-textobjects'
+    # queries (instead of that plugin's own select maps): af/if, ac/ic,
+    # aa/ia, ai/ii, al/il.
+    # `t` stays mini.ai's built-in HTML/XML tag object (it/at); comment
+    # blocks are covered by the `gc` textobject (dgc, ygc).
+    # mini.ai's own "last" variants default to al/il and would shadow the
+    # loop object (`dal` waited for another id), so they move to aL/iL.
     extraConfigLuaPost = ''
       local ai = require('mini.ai')
       local ts = ai.gen_spec.treesitter
       ai.setup({
         n_lines = 500,
+        mappings = {
+          around_last = 'aL',
+          inside_last = 'iL',
+        },
         custom_textobjects = {
           f = ts({ a = '@function.outer',    i = '@function.inner' }),
           c = ts({ a = '@class.outer',       i = '@class.inner' }),
           a = ts({ a = '@parameter.outer',   i = '@parameter.inner' }),
           i = ts({ a = '@conditional.outer', i = '@conditional.inner' }),
           l = ts({ a = '@loop.outer',        i = '@loop.inner' }),
-          t = ts({ a = '@comment.outer',     i = '@comment.outer' }),
         },
       })
     '';

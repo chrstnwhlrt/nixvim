@@ -4,11 +4,12 @@
     conform.enable = lib.mkEnableOption "Enable conform module";
   };
   config = lib.mkIf config.conform.enable {
-    # Make the formatter binaries we reference below available on PATH.
-    # nixvim only auto-provides LSP server binaries, not conform's formatter
-    # binaries — so every formatter that isn't already an enabled LSP
-    # server (taplo, ruff) must be pulled in explicitly. This keeps the
-    # flake self-contained instead of silently depending on host packages.
+    # The formatter binaries used in formatters_by_ft below, so the flake
+    # does not depend on host packages; taplo and ruff come with their
+    # language servers already. Deliberately not conform's autoInstall:
+    # it adds one PATH entry per formatter *and filetype* (prettierd ten
+    # times), and the wrapper script, which drops duplicates at every
+    # start, then took 3 ms longer.
     extraPackages = with pkgs; [
       nixfmt
       prettierd
@@ -20,14 +21,24 @@
       enable = true;
       settings = {
         notify_on_error = true;
-        lsp_format = "fallback";
+        # Applies to every conform.format() call (<leader>cf, <leader>cF,
+        # gq): languages without a conform formatter (Go, C/C++, Java,
+        # Kotlin, Zig, XML) fall back to their LSP. A top-level
+        # `lsp_format` key is ignored by conform.
+        default_format_opts.lsp_format = "fallback";
         # Format-on-save hook, honouring the :FormatToggle commands below.
         # OFF by default (see globals.disable_autoformat) — saving never
         # reformats unless explicitly enabled for the session/buffer.
-        # Returning nil skips formatting for that write.
+        # A buffer-local value (set by :FormatToggle!) overrides the
+        # global switch in both directions. Returning nil skips
+        # formatting for that write.
         format_on_save.__raw = ''
           function(bufnr)
-            if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
+            local disabled = vim.b[bufnr].disable_autoformat
+            if disabled == nil then
+              disabled = vim.g.disable_autoformat
+            end
+            if disabled then
               return
             end
             return { timeout_ms = 1000, lsp_format = "fallback" }
@@ -58,19 +69,24 @@
 
     # Format-on-save is opt-in per session: the master switch starts
     # disabled, <leader>uf / :FormatToggle flips it on. The buffer-local
-    # toggle only adds exceptions on top of the global switch.
+    # toggle overrides the global switch for the current buffer, so it
+    # can also enable formatting for a single buffer.
     globals.disable_autoformat = true;
 
-    # :FormatToggle (global) / :FormatToggle! (buffer-local). The keymaps
-    # below referenced this command without it ever being defined; now it
-    # backs the format_on_save hook above.
+    # :FormatToggle (global) / :FormatToggle! (buffer-local). The
+    # buffer variant flips the buffer's *effective* state, so the
+    # notification always matches what the next save will do.
     userCommands.FormatToggle = {
       bang = true;
       desc = "Toggle format-on-save (! = buffer-local)";
       command.__raw = ''
         function(args)
           if args.bang then
-            vim.b.disable_autoformat = not vim.b.disable_autoformat
+            local disabled = vim.b.disable_autoformat
+            if disabled == nil then
+              disabled = vim.g.disable_autoformat
+            end
+            vim.b.disable_autoformat = not disabled
             vim.notify(("Format-on-save (buffer): %s")
               :format(vim.b.disable_autoformat and "off" or "on"))
           else
@@ -111,12 +127,12 @@
         };
       }
       {
-        mode = "v";
+        mode = "x";
         key = "<leader>cF";
         action = "<cmd>lua require('conform').format()<cr>";
         options = {
           silent = true;
-          desc = "Format Lines";
+          desc = "Format selection";
         };
       }
     ];

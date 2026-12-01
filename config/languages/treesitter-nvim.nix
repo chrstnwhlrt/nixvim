@@ -1,55 +1,62 @@
 { lib, config, pkgs, ... }:
-let
-  # The upstream nvim-treesitter repo was archived on 2026-04-03. We do
-  # not use the plugin's own setup() anymore — Neovim 0.12 ships a native
-  # treesitter runtime (vim.treesitter.start, vim.treesitter.foldexpr).
-  #
-  # What we still need from the archived world: the compiled parsers
-  # (*.so) and the query files (highlights.scm etc.). Both are
-  # independently maintained in nixpkgs and get updated regularly.
-  #
-  # These two overrides produce lean runtime plugins that carry ONLY the
-  # parsers and queries — the archived Lua plugin code is stripped out,
-  # so none of it ever gets sourced into Neovim.
-  # Strip only plugin/*.lua (what Neovim auto-sources) — leave lua/ in
-  # place so nixpkgs's require-check still passes. Nothing under lua/
-  # executes unless something calls require(), and we never do.
-  treesitterRuntime = pkgs.vimPlugins.nvim-treesitter.withAllGrammars.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
-      rm -rf "$out/plugin" 2>/dev/null || true
-    '';
-  });
-
-  textobjectsQueries = pkgs.vimPlugins.nvim-treesitter-textobjects.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
-      rm -rf "$out/plugin" 2>/dev/null || true
-    '';
-  });
-in
 {
   options = {
     treesitter-nvim.enable = lib.mkEnableOption "Enable native Neovim 0.12 treesitter integration";
   };
   config = lib.mkIf config.treesitter-nvim.enable {
-    # Parsers + queries via Nix. The archived Lua plugin code is stripped.
+    # nvim-treesitter (main branch) does not configure anything by itself;
+    # Neovim 0.12 starts treesitter natively (see the FileType autocmd
+    # below). The plugin supplies:
+    #   - all parsers, pre-built by nixpkgs (withAllGrammars),
+    #   - the query files (highlights, folds, injections, ...),
+    #   - plugin/filetypes.lua: filetype -> parser registrations such as
+    #     typescriptreact -> tsx, sh -> bash, gitconfig -> git_config,
+    #     tex -> latex, svg -> xml,
+    #   - plugin/query_predicates.lua: the kind-eq? predicate.
+    # nvim-treesitter-textobjects only contributes textobjects.scm queries
+    # (used by mini.ai and the goto motions below); it has no plugin/ code.
+    #
     # treesitter-context and nvim-ts-autotag are bundled here as raw
     # extraPlugins rather than via plugins.*.enable so that nixvim's
     # "needs plugins.treesitter" dependency check stays quiet — we
     # supply treesitter ourselves (natively, not through the wrapper).
-    #
-    # Note: :checkhealth nvim-treesitter will complain about
-    # "tree-sitter-cli vX.Y.Z is required". That check belongs to the
-    # archived nvim-treesitter plugin's install flow (for :TSInstall),
-    # which we don't use — parsers are all pre-built via nixpkgs. Adding
-    # pkgs.tree-sitter to extraPackages does not silence the warning
-    # (nixpkgs lags one minor version behind what the plugin wants), and
-    # the CLI is never invoked by our runtime. Safe to ignore.
     extraPlugins = with pkgs.vimPlugins; [
-      treesitterRuntime
-      textobjectsQueries
+      nvim-treesitter.withAllGrammars
+      nvim-treesitter-textobjects
       nvim-treesitter-context
       nvim-ts-autotag
     ];
+
+    # Skip plugin/nvim-treesitter.lua: it only defines :TSInstall,
+    # :TSUpdate & co., which would compile parsers into
+    # ~/.local/share/nvim/site and shadow the Nix-provided ones.
+    # Parsers come from Nix only. (`:checkhealth nvim-treesitter` still
+    # reports the install tooling - tree-sitter-cli, curl, tar - which
+    # is irrelevant without those commands.)
+    globals.loaded_nvim_treesitter = true;
+
+    # Incremental selection via Neovim 0.12's built-in node selection
+    # (:h treesitter-incremental-selection, history-based and injection
+    # aware). Its default keys `an`/`in` are taken over by mini.ai's
+    # "next" textobjects (see :h MiniAi-default-an-in), so copy the
+    # built-in callbacks to <C-Space> (start/grow) and <BS> (shrink)
+    # here, before mini.ai's setup in extraConfigLuaPost runs.
+    extraConfigLuaPre = ''
+      do
+        local function builtin(lhs)
+          return vim.fn.maparg(lhs, 'x', false, true).callback
+        end
+        local grow, shrink = builtin('an'), builtin('in')
+        if grow and shrink then
+          vim.keymap.set('x', '<C-Space>', grow, { desc = 'TS: grow selection' })
+          vim.keymap.set('x', '<BS>', shrink, { desc = 'TS: shrink selection' })
+          vim.keymap.set('n', '<C-Space>', function()
+            vim.cmd('normal! v')
+            grow()
+          end, { desc = 'TS: start node selection' })
+        end
+      end
+    '';
 
     extraConfigLuaPost = ''
       -- ======================================================================
@@ -61,122 +68,33 @@ in
       pcall(function() require('nvim-ts-autotag').setup({}) end)
 
       -- ======================================================================
-      -- Filetype → parser aliases. Without the archived nvim-treesitter
-      -- plugin, Neovim does not auto-register these, so .tsx files,
-      -- shell scripts, etc. would fall back to the raw filetype name and
-      -- never find a matching parser. Restore the essentials.
+      -- Goto motions (]m [m ]M [M ]] [[ ][ []) from the textobjects queries.
+      -- Set buffer-locally and only for captures the buffer's language
+      -- actually has. They are installed via vim.schedule so they run
+      -- after the ftplugin, whose own ]] / ]m maps (python, rust, go,
+      -- ruby, vim, ...) would otherwise shadow them. Buffers without a
+      -- textobjects query keep Vim's built-in motions. Markdown is left
+      -- to mkdnflow, which maps ]] [[ ][ [] to heading navigation.
       -- ======================================================================
-      vim.treesitter.language.register('tsx',        { 'typescriptreact' })
-      vim.treesitter.language.register('javascript', { 'javascriptreact' })
-      vim.treesitter.language.register('bash',       { 'sh', 'zsh' })
-      vim.treesitter.language.register('ini',        { 'dosini' })
-      vim.treesitter.language.register('c_sharp',    { 'cs' })
-
-      -- ======================================================================
-      -- Native treesitter activation (replaces nvim-treesitter setup)
-      -- ======================================================================
-      vim.api.nvim_create_autocmd('FileType', {
-        group = vim.api.nvim_create_augroup('TreesitterEnable', { clear = true }),
-        callback = function(args)
-          local buf = args.buf
-          local ok = pcall(vim.treesitter.start, buf)
-          if ok then
-            vim.api.nvim_set_option_value('foldmethod', 'expr',
-              { win = vim.api.nvim_get_current_win() })
-            vim.api.nvim_set_option_value('foldexpr', 'v:lua.vim.treesitter.foldexpr()',
-              { win = vim.api.nvim_get_current_win() })
-          end
-        end,
-      })
-      vim.opt.foldlevel = 99
-      vim.opt.foldlevelstart = 99
-
-      -- ======================================================================
-      -- Incremental selection: <C-Space> grows, <BS> shrinks. Node history
-      -- lives in a buffer-local stack (capped at 100 entries to prevent
-      -- unbounded growth on pathological usage) and resets when leaving
-      -- visual-select mode for anything non-visual.
-      -- ======================================================================
-      local TS_INCR_MAX = 100
-      local function select_range(sr, sc, er, ec)
-        vim.api.nvim_win_set_cursor(0, { sr + 1, sc })
-        vim.cmd('normal! v')
-        vim.api.nvim_win_set_cursor(0, { er + 1, math.max(ec - 1, 0) })
-      end
-      local function ts_grow()
-        local hist = vim.b.__ts_incr_hist
-        local node
-        if not hist or #hist == 0 then
-          node = vim.treesitter.get_node()
-          hist = {}
-        else
-          local last = hist[#hist]
-          local parser = vim.treesitter.get_parser()
-          if not parser then return end
-          local tree = parser:parse()[1]
-          if not tree then return end
-          local cur = tree:root():descendant_for_range(last.sr, last.sc, last.er, last.ec)
-          node = cur and cur:parent() or nil
-        end
-        if not node then return end
-        local sr, sc, er, ec = node:range()
-        table.insert(hist, { sr = sr, sc = sc, er = er, ec = ec })
-        if #hist > TS_INCR_MAX then table.remove(hist, 1) end
-        vim.b.__ts_incr_hist = hist
-        select_range(sr, sc, er, ec)
-      end
-      local function ts_shrink()
-        local hist = vim.b.__ts_incr_hist
-        if not hist or #hist < 2 then return end
-        table.remove(hist, #hist)
-        local last = hist[#hist]
-        vim.b.__ts_incr_hist = hist
-        select_range(last.sr, last.sc, last.er, last.ec)
-      end
-      vim.keymap.set({ 'n', 'x' }, '<C-Space>', ts_grow,   { desc = 'TS: grow selection' })
-      vim.keymap.set('x',          '<BS>',      ts_shrink, { desc = 'TS: shrink selection' })
-      -- Reset history whenever we leave visual/select for any other mode,
-      -- not only normal. Fixes a small leak on v -> i / v -> c transitions.
-      vim.api.nvim_create_autocmd('ModeChanged', {
-        pattern = { 'v:*', 'V:*', '\22:*', 's:*', 'S:*', '\19:*' },
-        callback = function(args)
-          local _, new_mode = args.match:match('^(.-):(.+)$')
-          if not new_mode:match('^[vVsS\22\19]') then
-            vim.b.__ts_incr_hist = nil
-          end
-        end,
-      })
-
-      -- ======================================================================
-      -- Goto-motions (]m, [m, ]], [[, ]M, [M, ][, []). Uses the textobjects
-      -- query shipped with nvim-treesitter-textobjects (kept runtime-only).
-      -- ======================================================================
-      -- Filetypes that own heading-level motions via mkdnflow. For those,
-      -- call mkdnflow's Ex commands directly — using feedkeys with 'n'
-      -- (no-remap) would bypass mkdnflow's keymap and only run Vim's
-      -- built-in ]]/[[; using 'm' (remap) would recurse into this handler.
-      local MARKDOWN_FTS = { markdown = true, markdown_inline = true }
-      local MKDN_HEADING_CMD = {
-        [']]'] = 'MkdnNextHeading',
-        ['[['] = 'MkdnPrevHeading',
+      local MOTIONS = {
+        { ']m', 'function.outer', 'next', 'start', 'Next function start' },
+        { '[m', 'function.outer', 'prev', 'start', 'Prev function start' },
+        { ']M', 'function.outer', 'next', 'end',   'Next function end' },
+        { '[M', 'function.outer', 'prev', 'end',   'Prev function end' },
+        { ']]', 'class.outer',    'next', 'start', 'Next class start' },
+        { '[[', 'class.outer',    'prev', 'start', 'Prev class start' },
+        { '][', 'class.outer',    'next', 'end',   'Next class end' },
+        { '[]', 'class.outer',    'prev', 'end',   'Prev class end' },
       }
-      local function goto_capture(capture, dir, edge, keyseq)
+      local MOTION_SKIP_FT = { markdown = true }
+
+      local function goto_capture(capture, dir, edge)
         return function()
-          if keyseq and MARKDOWN_FTS[vim.bo.filetype] then
-            local cmd = MKDN_HEADING_CMD[keyseq]
-            if cmd then
-              pcall(vim.cmd, cmd)
-            end
-            -- keyseq without mkdnflow equivalent ([ / ]) becomes a no-op
-            -- in markdown, which is fine — @class.outer has no meaning there.
-            return
-          end
-          local parser = vim.treesitter.get_parser()
+          local parser = vim.treesitter.get_parser(0, nil, { error = false })
           if not parser then return end
           local tree = parser:parse()[1]
           if not tree then return end
-          local lang = parser:lang()
-          local ok, query = pcall(vim.treesitter.query.get, lang, 'textobjects')
+          local ok, query = pcall(vim.treesitter.query.get, parser:lang(), 'textobjects')
           if not ok or not query then return end
           local cur_row, cur_col = unpack(vim.api.nvim_win_get_cursor(0))
           cur_row = cur_row - 1
@@ -211,16 +129,39 @@ in
           if target then vim.api.nvim_win_set_cursor(0, { target.r + 1, target.c }) end
         end
       end
-      vim.keymap.set('n', ']m', goto_capture('function.outer', 'next', 'start'), { desc = 'Next function start' })
-      vim.keymap.set('n', '[m', goto_capture('function.outer', 'prev', 'start'), { desc = 'Prev function start' })
-      vim.keymap.set('n', ']M', goto_capture('function.outer', 'next', 'end'),   { desc = 'Next function end' })
-      vim.keymap.set('n', '[M', goto_capture('function.outer', 'prev', 'end'),   { desc = 'Prev function end' })
-      -- Class-level motions fall back to the buffer's own ]]/[[/][/[] in
-      -- markdown-family filetypes so mkdnflow's heading navigation works.
-      vim.keymap.set('n', ']]', goto_capture('class.outer', 'next', 'start', ']]'), { desc = 'Next class start' })
-      vim.keymap.set('n', '[[', goto_capture('class.outer', 'prev', 'start', '[['), { desc = 'Prev class start' })
-      vim.keymap.set('n', '][', goto_capture('class.outer', 'next', 'end',   ']['), { desc = 'Next class end' })
-      vim.keymap.set('n', '[]', goto_capture('class.outer', 'prev', 'end',   '[]'), { desc = 'Prev class end' })
+
+      local function attach_motions(buf)
+        if not vim.api.nvim_buf_is_valid(buf) or MOTION_SKIP_FT[vim.bo[buf].filetype] then
+          return
+        end
+        local parser = vim.treesitter.get_parser(buf, nil, { error = false })
+        if not parser then return end
+        -- pcall: a query that does not compile against its parser (after a
+        -- parser update) must not raise on every FileType event.
+        local ok, query = pcall(vim.treesitter.query.get, parser:lang(), 'textobjects')
+        if not ok or not query then return end
+        local available = {}
+        for _, name in ipairs(query.captures) do available[name] = true end
+        for _, m in ipairs(MOTIONS) do
+          if available[m[2]] then
+            vim.keymap.set('n', m[1], goto_capture(m[2], m[3], m[4]), { buffer = buf, desc = m[5] })
+          end
+        end
+      end
+
+      -- ======================================================================
+      -- Native treesitter activation (highlighting; folding comes from the
+      -- global foldexpr in sets/set.nix) plus the goto motions above.
+      -- ======================================================================
+      vim.api.nvim_create_autocmd('FileType', {
+        group = vim.api.nvim_create_augroup('TreesitterEnable', { clear = true }),
+        callback = function(args)
+          local buf = args.buf
+          if pcall(vim.treesitter.start, buf) then
+            vim.schedule(function() attach_motions(buf) end)
+          end
+        end,
+      })
     '';
   };
 }

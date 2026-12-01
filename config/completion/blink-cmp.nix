@@ -30,8 +30,9 @@
           "<CR>" = [ "accept" "fallback" ];
         };
 
-        # LuaSnip drives snippet expansion; friendly-snippets is loaded there.
-        snippets.preset = "luasnip";
+        # Snippets: blink's default preset expands with Neovim's own
+        # vim.snippet and finds friendly-snippets (enabled in
+        # config/snippets/) on the runtimepath by itself.
 
         # Rust fuzzy matcher — the main performance win over nvim-cmp.
         fuzzy.implementation = "prefer_rust_with_warning";

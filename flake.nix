@@ -10,10 +10,11 @@
   outputs =
     { nixvim, flake-parts, ... }@inputs:
     flake-parts.lib.mkFlake { inherit inputs; } {
+      # Same platforms nixvim itself supports (nix-systems/default
+      # "future-26.11"); x86_64-darwin is gone from nixvim and nixpkgs.
       systems = [
         "x86_64-linux"
         "aarch64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
 

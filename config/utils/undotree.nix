@@ -6,9 +6,11 @@
   config = lib.mkIf config.undotree.enable {
     plugins.undotree = {
       enable = true;
+      # Keys map 1:1 to g:undotree_<key>, so they must use undotree's own
+      # spelling (the previous autoOpenDiff/focusOnToggle were ignored).
       settings = {
-        autoOpenDiff = true;
-        focusOnToggle = true;
+        DiffAutoOpen = true;
+        SetFocusWhenToggle = true;
       };
     };
     keymaps = [
