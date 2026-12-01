@@ -84,35 +84,37 @@
         };
 
         # Nerd-Font kind icons — carries over the pictograms from the old
-        # kind_icons table verbatim.
+        # kind_icons table verbatim. Most are private-use glyphs that editing
+        # tools can drop without a trace (the blink migration lost 21 of
+        # them); compare code points after touching this table.
         appearance = {
           nerd_font_variant = "mono";
           kind_icons = {
             Text = "󰊄";
-            Method = "";
+            Method = "";
             Function = "󰡱";
-            Constructor = "";
-            Field = "";
+            Constructor = "";
+            Field = "";
             Variable = "󱀍";
-            Class = "";
-            Interface = "";
+            Class = "";
+            Interface = "";
             Module = "󰕳";
-            Property = "";
-            Unit = "";
-            Value = "";
-            Enum = "";
-            Keyword = "";
-            Snippet = "";
-            Color = "";
-            File = "";
-            Reference = "";
-            Folder = "";
-            EnumMember = "";
-            Constant = "";
-            Struct = "";
-            Event = "";
-            Operator = "";
-            TypeParameter = "";
+            Property = "";
+            Unit = "";
+            Value = "";
+            Enum = "";
+            Keyword = "";
+            Snippet = "";
+            Color = "";
+            File = "";
+            Reference = "";
+            Folder = "";
+            EnumMember = "";
+            Constant = "";
+            Struct = "";
+            Event = "";
+            Operator = "";
+            TypeParameter = "";
           };
         };
       };

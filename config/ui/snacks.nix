@@ -23,15 +23,19 @@
                ██║╚██╗██║ ██╔══╝  ██║   ██║ ╚██╗ ██╔╝ ██║ ██║╚██╔╝██║
                ██║ ╚████║ ███████╗╚██████╔╝  ╚████╔╝  ██║ ██║ ╚═╝ ██║
                ╚═╝  ╚═══╝ ╚══════╝ ╚═════╝    ╚═══╝   ╚═╝ ╚═╝     ╚═╝'';
+            # Icons are private-use Nerd Font glyphs (fa-search, seti-new_file,
+            # md-text_box, md-file_word_box, oct-file_directory,
+            # oct-sign_out). Editing tools can drop them without a trace, as
+            # happened in 08fdbe5; compare code points after touching them.
             keys = [
               {
-                icon = " ";
+                icon = " ";
                 key = "f";
                 desc = "Find File";
                 action.__raw = "function() Snacks.picker.files() end";
               }
               {
-                icon = " ";
+                icon = " ";
                 key = "n";
                 desc = "New File";
                 action = ":ene | startinsert";
@@ -49,13 +53,13 @@
                 action.__raw = "function() Snacks.picker.grep() end";
               }
               {
-                icon = " ";
+                icon = " ";
                 key = "s";
                 desc = "Browse CWD";
                 action = ":e .";
               }
               {
-                icon = " ";
+                icon = " ";
                 key = "q";
                 desc = "Quit Neovim";
                 action = ":qa";
@@ -67,7 +71,7 @@
             { section = "keys"; gap = 1; padding = 1; }
             {
               pane = 2;
-              icon = " ";
+              icon = " ";
               title = "Recent Files";
               section = "recent_files";
               indent = 2;
@@ -75,7 +79,7 @@
             }
             {
               pane = 2;
-              icon = " ";
+              icon = " ";
               title = "Projects";
               section = "projects";
               indent = 2;
