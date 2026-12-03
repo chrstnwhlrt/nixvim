@@ -68,6 +68,10 @@ otherwise clangd reports their headers as missing.
 | `<C-Space>` | Insert | Show menu / toggle docs |
 | `<CR>` | Insert | Accept |
 
+In the command line the menu opens by itself: `<Tab>` / `<S-Tab>` take the
+next / previous entry, nothing is preselected, and `<Left>` / `<Right>` move
+the cursor. `<CR>` runs the command as it stands.
+
 ### Window Management
 | Key | Mode | Description |
 |-----|------|-------------|
@@ -188,7 +192,7 @@ java-debug bundle from nixpkgs and provides the debug adapter.
 | Key | Mode | Description |
 |-----|------|-------------|
 | `<leader>ha` | Normal | Add file to Harpoon |
-| `<C-e>` | Normal | Toggle Harpoon menu ⚠️ Conflicts with blink.cmp hide in Insert |
+| `<C-e>` | Normal | Toggle Harpoon menu (edits in it, e.g. `dd`, are kept) ⚠️ Conflicts with blink.cmp hide in Insert |
 | `<leader>hj` | Normal | Navigate to file 1 |
 | `<leader>hk` | Normal | Navigate to file 2 |
 | `<leader>hl` | Normal | Navigate to file 3 |

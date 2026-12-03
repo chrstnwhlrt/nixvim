@@ -161,7 +161,6 @@
         # Indent guides (replaces indent-blankline.nvim).
         indent = {
           enabled = true;
-          char = "│";
           scope = {
             enabled = true;
             char = "│";

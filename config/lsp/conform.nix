@@ -24,8 +24,12 @@
         # Applies to every conform.format() call (<leader>cf, <leader>cF,
         # gq): languages without a conform formatter (Go, C/C++, Java,
         # Kotlin, Zig, XML) fall back to their LSP. A top-level
-        # `lsp_format` key is ignored by conform.
-        default_format_opts.lsp_format = "fallback";
+        # `lsp_format` key is ignored by conform. 3 s (conform's default is
+        # 1 s) leaves room for a cold prettierd or jdtls; same as LazyVim.
+        default_format_opts = {
+          lsp_format = "fallback";
+          timeout_ms = 3000;
+        };
         # Format-on-save hook, honouring the :FormatToggle commands below.
         # OFF by default (see globals.disable_autoformat) — saving never
         # reformats unless explicitly enabled for the session/buffer.
@@ -66,6 +70,25 @@
         };
       };
     };
+
+    # Formatting a file that has no newline at its end left an empty line
+    # there: conform then keeps the formatter's final newline as a line of
+    # its own, and the write adds another one ('fixeol'). Mark the buffer as
+    # ending in a newline first, which the write does anyway.
+    autoCmd = [
+      {
+        event = "User";
+        pattern = "ConformFormatPre";
+        callback.__raw = ''
+          function(args)
+            local bo = vim.bo[args.buf]
+            if bo.fixeol and not bo.eol and not bo.binary then
+              bo.eol = true
+            end
+          end
+        '';
+      }
+    ];
 
     # Format-on-save is opt-in per session: the master switch starts
     # disabled, <leader>uf / :FormatToggle flips it on. The buffer-local

@@ -76,11 +76,22 @@
           };
         };
 
-        # Cmdline completion (subsumes cmp.setup.cmdline for / ? :).
+        # Cmdline completion (subsumes cmp.setup.cmdline for / ? :). The menu
+        # opens by itself, so it must not get in the way of typing (same as
+        # in the LazyVim port): nothing is preselected, otherwise <Tab> took
+        # the second entry, and <Left>/<Right> move the cursor instead of
+        # replacing the command with a menu entry.
         cmdline = {
           enabled = true;
-          keymap.preset = "cmdline";
-          completion.menu.auto_show = true;
+          keymap = {
+            preset = "cmdline";
+            "<Left>" = false;
+            "<Right>" = false;
+          };
+          completion = {
+            list.selection.preselect = false;
+            menu.auto_show = true;
+          };
         };
 
         # Nerd-Font kind icons — carries over the pictograms from the old

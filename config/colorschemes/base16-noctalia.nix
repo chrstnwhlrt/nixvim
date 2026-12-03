@@ -200,11 +200,15 @@
         end
       end
 
+      -- Background of the palette in use (base00). apply() reads it from
+      -- Normal before it makes Normal transparent; afterwards it is gone.
+      local palette_bg = fallback_palette.base00
+
       -- Derive a lualine theme from the live base16 highlights so mode
       -- badges and sections match the matugen palette. lualine's
       -- theme="auto" cannot resolve our custom base16 scheme on its own.
       local function build_lualine_theme()
-        local bg      = hex('Normal',          'bg', '#181211')
+        local bg      = palette_bg
         local fg      = hex('Normal',          'fg', '#ede0de')
         local subtle  = hex('Comment',         'fg', '#a08c8b')
         local darker  = hex('CursorLine',      'bg', '#251e1e')
@@ -257,6 +261,7 @@
           setup_ok = apply_fallback()
         end
         if not setup_ok then return false end
+        palette_bg = hex('Normal', 'bg', fallback_palette.base00)
 
         vim.g.colors_name = 'base16-noctalia'
 

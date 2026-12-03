@@ -21,7 +21,9 @@
         # Auto-pairs for (), [], {}, "", '', ``. Replaces nvim-autopairs
         # with a lighter implementation (it decides from the neighbouring
         # characters, without treesitter) that is already bundled in mini.
-        pairs = { };
+        # No pair after another backtick: typing ``` (a markdown code fence)
+        # gave four of them. mini's default only excludes the backslash.
+        pairs.mappings."`".neigh_pattern = "[^\\`].";
         # Unified icon provider (files, filetypes, LSP kinds, directories).
         # Supersedes nvim-web-devicons with caching and ASCII fallback.
         icons = { };
@@ -37,7 +39,16 @@
     # loop object (`dal` waited for another id), so they move to aL/iL.
     extraConfigLuaPost = ''
       local ai = require('mini.ai')
-      local ts = ai.gen_spec.treesitter
+      -- Without a treesitter parser or textobjects query (plain text,
+      -- markdown prose) mini.ai raises an error with a stack trace; that
+      -- only means "nothing found" here.
+      local function ts(spec)
+        local find = ai.gen_spec.treesitter(spec)
+        return function(...)
+          local ok, regions = pcall(find, ...)
+          return ok and regions or {}
+        end
+      end
       ai.setup({
         n_lines = 500,
         mappings = {
